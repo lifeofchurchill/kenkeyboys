@@ -151,9 +151,11 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
-    # Hosts built on Amazon's servers (like Vercel) can put their own temporary
-    # AWS "session token" into the environment. Neon's keys don't use one, and
-    # mixing it in would make Neon reject every upload, so remove it first
+    # Vercel runs on Amazon's servers, which fill some AWS_ names with Amazon's
+    # OWN values: a login, a "session token" and Amazon's region. So Neon's
+    # login and region are read from their own NEON_S3_ names below, and
+    # Amazon's values can never be picked up by mistake.
+    # The session token is removed too, in case anything else reads it
     os.environ.pop("AWS_SESSION_TOKEN", None)
     os.environ.pop("AWS_SECURITY_TOKEN", None)
 
@@ -164,10 +166,14 @@ if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
     AWS_STORAGE_BUCKET_NAME = os.environ["AWS_STORAGE_BUCKET_NAME"]
-    AWS_ACCESS_KEY_ID = os.environ["AWS_ACCESS_KEY_ID"]
-    AWS_SECRET_ACCESS_KEY = os.environ["AWS_SECRET_ACCESS_KEY"]
+    # Neon's login for the bucket. The setting names on the left are the ones
+    # django-storages expects; the values come from our own NEON_S3_ variables
+    AWS_ACCESS_KEY_ID = os.environ["NEON_S3_ACCESS_KEY_ID"]
+    AWS_SECRET_ACCESS_KEY = os.environ["NEON_S3_SECRET_ACCESS_KEY"]
     AWS_S3_ENDPOINT_URL = os.environ["AWS_ENDPOINT_URL_S3"]
-    AWS_S3_REGION_NAME = os.environ.get("AWS_REGION", "us-east-2")
+    # Neon's region for this project. Every upload is signed for a region and
+    # Neon refuses the wrong one, so never use Amazon's AWS_REGION here
+    AWS_S3_REGION_NAME = os.environ.get("NEON_S3_REGION", "us-east-2")
     AWS_S3_SIGNATURE_VERSION = "s3v4"
     # Neon only understands addresses like endpoint/bucket/file, not bucket.endpoint/file
     AWS_S3_ADDRESSING_STYLE = "path"
