@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from .models import Competition, Match, Opponent, PlayerMatchStat, TableRow
@@ -68,6 +68,25 @@ class CompetitionAdmin(admin.ModelAdmin):
     @admin.display(description="Logo")
     def logo_preview(self, competition):
         return logo_thumbnail(competition.logo)
+
+    def save_related(self, request, form, formsets, change):
+        """
+        Runs after the competition and its table lines are saved.
+
+        Django skips spare lines left exactly as they started (no team, all zeros),
+        and Kenkey Boys' line looks just like one. So instead of typing it in,
+        it's added here automatically once the table has other teams.
+        """
+        super().save_related(request, form, formsets, change)
+
+        competition = form.instance
+        has_teams = competition.table_rows.filter(opponent__isnull=False).exists()
+        has_us = competition.table_rows.filter(opponent__isnull=True).exists()
+
+        if has_teams and not has_us:
+            # A line with no opponent is Kenkey Boys; every number starts at 0
+            TableRow.objects.create(competition=competition)
+            self.message_user(request, "Kenkey Boys' line was added to the table.", messages.SUCCESS)
 
 
 @admin.register(Opponent)

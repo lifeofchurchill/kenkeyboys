@@ -176,12 +176,15 @@ def join(request):
 
 def matches(request):
     """
-    Fixtures and results. Two settings come from the address:
-      ?show=results or fixtures            (default: results)
-      ?type=all, official or friendly      (default: all)
+    Fixtures, results and league tables. Two settings come from the address:
+      ?show=results, fixtures or table     (default: results)
+      ?type=all, official or friendly      (default: all; not used by the table)
     """
-    # request.GET holds the query parameters from the address
-    show = "fixtures" if request.GET.get("show") == "fixtures" else "results"
+    # request.GET holds the query parameters from the address.
+    # Anything unexpected means "results"
+    show = request.GET.get("show")
+    if show not in ("fixtures", "table"):
+        show = "results"
 
     # Only accept a competition kind the model actually defines; anything else means "all"
     kind = request.GET.get("type")
@@ -202,6 +205,15 @@ def matches(request):
         # Results, newest first (the order set in the Match model)
         rows = finished
 
+    # The league tables, only fetched when the Table tab is open.
+    # Every competition that has at least one table line, newest first.
+    # distinct() stops a competition appearing once per line it has
+    tables = []
+    if show == "table":
+        competitions = Competition.objects.filter(table_rows__isnull=False).distinct().order_by("-pk")
+        # Pairs of (competition, its lines sorted top to bottom)
+        tables = [(competition, competition.standings()) for competition in competitions]
+
     # The record for whatever is selected, counted by the database in a single query.
     # F("opponent_score") means "the opponent_score of the same row", so the database
     # compares each match's two scores itself
@@ -220,6 +232,7 @@ def matches(request):
         "show": show,
         "kind": kind,
         "rows": rows,
+        "tables": tables,
         "summary": summary,
         # Lets the template tell a fixture still to come from one awaiting its result
         "now": timezone.now(),

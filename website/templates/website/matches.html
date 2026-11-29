@@ -1,101 +1,182 @@
 {% extends "website/base.html" %}
 {% load static %}
 
-{% block title %}Fixtures &amp; results · Kenkey Boys FC{% endblock %}
+{# The tab's own name in the browser tab: "League table" or "Fixtures & results" #}
+{% block title %}{% if show == "table" %}League table{% else %}Fixtures &amp; results{% endif %} · Kenkey Boys FC{% endblock %}
 
 {# This page's own styles, placed into the extra_css slot in base.html #}
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'website/css/matches.css' %}">
+  {# The league table's styles, kept in their own file #}
+  <link rel="stylesheet" href="{% static 'website/css/league.css' %}">
 {% endblock %}
 
 {% block content %}
 <section class="page-band">
   <div class="container">
     <p class="eyebrow">{{ season }}</p>
-    <h1 class="page-band__title">Fixtures &amp; results</h1>
+    <h1 class="page-band__title">{% if show == "table" %}League table{% else %}Fixtures &amp; results{% endif %}</h1>
   </div>
 </section>
 
 <section class="container section">
 
-  {# The record for whatever is selected below, from the aggregate() in the view #}
-  <div class="summary reveal">
-    <div class="summary__item">
-      <span class="summary__value">{{ summary.played }}</span>
-      <span class="summary__label">Played</span>
+  {# Our own record only makes sense for results and fixtures, so the Table tab skips it #}
+  {% if show != "table" %}
+    {# The record for whatever is selected below, from the aggregate() in the view #}
+    <div class="summary reveal">
+      <div class="summary__item">
+        <span class="summary__value">{{ summary.played }}</span>
+        <span class="summary__label">Played</span>
+      </div>
+      <div class="summary__item">
+        <span class="summary__value summary__value--gold">{{ summary.won }}</span>
+        <span class="summary__label">Won</span>
+      </div>
+      <div class="summary__item">
+        <span class="summary__value">{{ summary.drawn }}</span>
+        <span class="summary__label">Drawn</span>
+      </div>
+      <div class="summary__item">
+        <span class="summary__value">{{ summary.lost }}</span>
+        <span class="summary__label">Lost</span>
+      </div>
+      <div class="summary__item">
+        <span class="summary__value">{{ summary.scored }}–{{ summary.conceded }}</span>
+        <span class="summary__label">Goals for–against</span>
+      </div>
     </div>
-    <div class="summary__item">
-      <span class="summary__value summary__value--gold">{{ summary.won }}</span>
-      <span class="summary__label">Won</span>
-    </div>
-    <div class="summary__item">
-      <span class="summary__value">{{ summary.drawn }}</span>
-      <span class="summary__label">Drawn</span>
-    </div>
-    <div class="summary__item">
-      <span class="summary__value">{{ summary.lost }}</span>
-      <span class="summary__label">Lost</span>
-    </div>
-    <div class="summary__item">
-      <span class="summary__value">{{ summary.scored }}–{{ summary.conceded }}</span>
-      <span class="summary__label">Goals for–against</span>
-    </div>
-  </div>
+  {% endif %}
 
-  {# Two switches. Each link keeps the other switch's setting in the address, #}
+  {# Each link keeps the other switch's setting in the address, #}
   {# so choosing "Fixtures" while on "Friendlies" shows friendly fixtures. #}
   {# An address starting with ? keeps the same page and only changes the settings #}
   <div class="switches">
-    <nav class="switch" aria-label="Show results or fixtures">
+    <nav class="switch" aria-label="Show results, fixtures or the league table">
       <a class="pill" href="?show=results&amp;type={{ kind }}" {% if show == "results" %}aria-current="true"{% endif %}>Results</a>
       <a class="pill" href="?show=fixtures&amp;type={{ kind }}" {% if show == "fixtures" %}aria-current="true"{% endif %}>Fixtures</a>
+      <a class="pill" href="?show=table" {% if show == "table" %}aria-current="true"{% endif %}>Table</a>
     </nav>
-    <nav class="switch" aria-label="Filter by competition type">
-      <a class="pill" href="?show={{ show }}&amp;type=all" {% if kind == "all" %}aria-current="true"{% endif %}>All</a>
-      <a class="pill" href="?show={{ show }}&amp;type=official" {% if kind == "official" %}aria-current="true"{% endif %}>Official</a>
-      <a class="pill" href="?show={{ show }}&amp;type=friendly" {% if kind == "friendly" %}aria-current="true"{% endif %}>Friendlies</a>
-    </nav>
+    {# Friendlies have no table, so this filter only appears for results and fixtures #}
+    {% if show != "table" %}
+      <nav class="switch" aria-label="Filter by competition type">
+        <a class="pill" href="?show={{ show }}&amp;type=all" {% if kind == "all" %}aria-current="true"{% endif %}>All</a>
+        <a class="pill" href="?show={{ show }}&amp;type=official" {% if kind == "official" %}aria-current="true"{% endif %}>Official</a>
+        <a class="pill" href="?show={{ show }}&amp;type=friendly" {% if kind == "friendly" %}aria-current="true"{% endif %}>Friendlies</a>
+      </nav>
+    {% endif %}
   </div>
 
-  <ol class="match-list">
-    {% for match in rows %}
-      <li>
-        {# The whole row is one link to that match's page #}
-        <a class="match-row lift" href="{% url 'website:match_detail' match.pk %}">
-          <span class="match-row__date">
-            <span class="match-row__day">{{ match.kickoff|date:"d" }}</span>
-            <span class="match-row__month">{{ match.kickoff|date:"M" }}</span>
-          </span>
+  {% if show == "table" %}
 
-          {% include "website/partials/opponent_badge.html" with opponent=match.opponent size="sm" %}
-
-          <span class="match-row__info">
-            <span class="match-row__competition">{{ match.competition.name }}</span>
-            <span class="match-row__teams">Kenkey Boys <span class="match-row__vs">vs</span> {{ match.opponent.name }}</span>
-          </span>
-
-          {% if match.result %}
-            {# Finished: the score, coloured by result #}
-            <span class="match-row__score match-row__score--{{ match.result|lower }}">{{ match.our_score }}–{{ match.opponent_score }}</span>
-          {% elif match.kickoff < now %}
-            {# Kick-off has passed but the import has not filled in the score yet #}
-            <span class="match-row__score match-row__score--waiting">Awaiting result</span>
-          {% else %}
-            {# Still to come: the kick-off time #}
-            <span class="match-row__score">{{ match.kickoff|date:"H:i" }}</span>
+    {# One table per competition. "competition, table" unpacks each pair sent by the view #}
+    {% for competition, table in tables %}
+      <section class="league reveal">
+        <header class="league__head">
+          {% if competition.logo %}
+            <img class="league__logo" src="{{ competition.logo.url }}" alt="" width="64" height="64">
           {% endif %}
-        </a>
-      </li>
+          <div>
+            <p class="league__season">{{ competition.season }}</p>
+            <h2 class="league__name">{{ competition.name }}</h2>
+          </div>
+        </header>
+
+        {# table-wrap lets a wide table scroll sideways instead of squashing on small screens #}
+        <div class="table-wrap">
+          <table class="league-table" aria-label="{{ competition.name }} table">
+            <thead>
+              <tr>
+                {# abbr: short heading on screen, full word for screen readers and on hover #}
+                <th scope="col" class="league-table__pos"><abbr title="Position">#</abbr></th>
+                <th scope="col" class="league-table__team">Team</th>
+                <th scope="col"><abbr title="Played">P</abbr></th>
+                {# league-table__wdl: hidden on phones to save space #}
+                <th scope="col" class="league-table__wdl"><abbr title="Won">W</abbr></th>
+                <th scope="col" class="league-table__wdl"><abbr title="Drawn">D</abbr></th>
+                <th scope="col" class="league-table__wdl"><abbr title="Lost">L</abbr></th>
+                <th scope="col"><abbr title="Goal difference">GD</abbr></th>
+                <th scope="col" class="league-table__pts"><abbr title="Points">Pts</abbr></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in table %}
+                {# is-us highlights Kenkey Boys' own line #}
+                <tr{% if row.is_us %} class="is-us"{% endif %}>
+                  {# forloop.counter counts 1, 2, 3... so the position follows the sorted order #}
+                  <td class="league-table__pos">{{ forloop.counter }}</td>
+                  <th scope="row" class="league-table__team">
+                    <span class="league-table__club">
+                      {% if row.is_us %}
+                        <img class="league-table__crest" src="{% static 'website/img/crest.jpg' %}" alt="" width="24" height="32">
+                      {% else %}
+                        {% include "website/partials/opponent_badge.html" with opponent=row.opponent size="sm" %}
+                      {% endif %}
+                      <span>{{ row.team_name }}</span>
+                    </span>
+                  </th>
+                  <td>{{ row.played }}</td>
+                  <td class="league-table__wdl">{{ row.won }}</td>
+                  <td class="league-table__wdl">{{ row.drawn }}</td>
+                  <td class="league-table__wdl">{{ row.lost }}</td>
+                  {# A plus sign in front of a positive goal difference, like +3 #}
+                  <td>{% if row.goal_difference > 0 %}+{% endif %}{{ row.goal_difference }}</td>
+                  <td class="league-table__pts">{{ row.points }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <p class="league__note">Sorted by points, then goal difference, then goals scored. Updated after each round from the organiser's table.</p>
+      </section>
     {% empty %}
-      <li class="empty">
-        {% if show == "fixtures" %}
-          No fixtures scheduled here yet. Check back soon.
-        {% else %}
-          No results here yet. They appear after full time.
-        {% endif %}
-      </li>
+      <p class="empty">The league table appears here once a competition starts.</p>
     {% endfor %}
-  </ol>
+
+  {% else %}
+
+    <ol class="match-list">
+      {% for match in rows %}
+        <li>
+          {# The whole row is one link to that match's page #}
+          <a class="match-row lift" href="{% url 'website:match_detail' match.pk %}">
+            <span class="match-row__date">
+              <span class="match-row__day">{{ match.kickoff|date:"d" }}</span>
+              <span class="match-row__month">{{ match.kickoff|date:"M" }}</span>
+            </span>
+
+            {% include "website/partials/opponent_badge.html" with opponent=match.opponent size="sm" %}
+
+            <span class="match-row__info">
+              <span class="match-row__competition">{{ match.competition.name }}</span>
+              <span class="match-row__teams">Kenkey Boys <span class="match-row__vs">vs</span> {{ match.opponent.name }}</span>
+            </span>
+
+            {% if match.result %}
+              {# Finished: the score, coloured by result #}
+              <span class="match-row__score match-row__score--{{ match.result|lower }}">{{ match.our_score }}–{{ match.opponent_score }}</span>
+            {% elif match.kickoff < now %}
+              {# Kick-off has passed but the import has not filled in the score yet #}
+              <span class="match-row__score match-row__score--waiting">Awaiting result</span>
+            {% else %}
+              {# Still to come: the kick-off time #}
+              <span class="match-row__score">{{ match.kickoff|date:"H:i" }}</span>
+            {% endif %}
+          </a>
+        </li>
+      {% empty %}
+        <li class="empty">
+          {% if show == "fixtures" %}
+            No fixtures scheduled here yet. Check back soon.
+          {% else %}
+            No results here yet. They appear after full time.
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+
+  {% endif %}
 
 </section>
 {% endblock %}

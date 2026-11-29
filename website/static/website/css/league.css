@@ -1,0 +1,165 @@
+/* ---------- League table (Matches page, ?show=table) ---------- */
+
+/* Colours used only by the table, kept in one place */
+.league {
+  --lt-gold: #c9a24d;
+  --lt-gold-soft: #faf3e1;
+  --lt-ink: #161616;
+  --lt-muted: #6f6a60;
+  --lt-line: #ebe5d8;
+  margin-top: 1.5rem;
+}
+
+/* Space between two tables when there's more than one competition */
+.league + .league {
+  margin-top: 3rem;
+}
+
+/* Header: league emblem beside the season and name */
+.league__head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.league__logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.league__season {
+  margin: 0;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lt-gold);
+}
+
+.league__name {
+  margin: 0.1rem 0 0;
+  font-family: "Alfa Slab One", serif;
+  font-weight: 400;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  line-height: 1.1;
+  color: var(--lt-ink);
+}
+
+/* Lets the table scroll sideways if it's ever wider than the screen */
+.league .table-wrap {
+  overflow-x: auto;
+}
+
+/* ---------- The table itself ---------- */
+
+.league-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "Barlow", sans-serif;
+  /* Every digit the same width, so numbers line up in their columns */
+  font-variant-numeric: tabular-nums;
+}
+
+.league-table thead th {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 2px solid var(--lt-ink);
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--lt-muted);
+}
+
+/* abbr normally gets a dotted underline; the headings don't need it */
+.league-table abbr {
+  text-decoration: none;
+  cursor: help;
+}
+
+.league-table td,
+.league-table tbody th {
+  padding: 0.7rem 0.5rem;
+  border-bottom: 1px solid var(--lt-line);
+  text-align: center;
+  color: var(--lt-ink);
+}
+
+/* Position column: narrow and quiet */
+.league-table .league-table__pos {
+  width: 2.5rem;
+  font-weight: 600;
+  color: var(--lt-muted);
+}
+
+/* Team column: takes the spare width, reads left to right */
+.league-table th.league-table__team {
+  width: 100%;
+  text-align: left;
+}
+
+.league-table__club {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.league-table__crest {
+  height: 32px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+/* Points stand out: they decide the order */
+.league-table td.league-table__pts {
+  font-weight: 800;
+}
+
+/* ---------- Kenkey Boys' own line ---------- */
+
+.league-table tr.is-us td,
+.league-table tr.is-us th {
+  background: var(--lt-gold-soft);
+}
+
+/* A gold stripe down the left edge of our line */
+.league-table tr.is-us td:first-child {
+  box-shadow: inset 4px 0 0 var(--lt-gold);
+  color: var(--lt-ink);
+}
+
+.league-table tr.is-us .league-table__club {
+  font-weight: 800;
+}
+
+/* The small print under the table */
+.league__note {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--lt-muted);
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 480px) {
+  /* Hide won, drawn and lost so the table fits; played, GD and points stay */
+  .league-table .league-table__wdl {
+    display: none;
+  }
+
+  .league-table td,
+  .league-table tbody th {
+    padding: 0.6rem 0.35rem;
+  }
+
+  .league__logo {
+    width: 52px;
+    height: 52px;
+  }
+}
