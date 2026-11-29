@@ -1,7 +1,18 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import Competition, Match, Opponent, PlayerMatchStat
+from .models import Competition, Match, Opponent, PlayerMatchStat, TableRow
+
+
+def logo_thumbnail(image):
+    """A small picture for admin lists, or a dash when there isn't one."""
+    if not image:
+        return "–"
+    # format_html builds HTML safely: the address is escaped, so it can never break the page
+    return format_html(
+        '<img src="{}" alt="" style="width:40px;height:40px;object-fit:contain">',
+        image.url,
+    )
 
 
 class PlayerMatchStatInline(admin.TabularInline):
@@ -12,12 +23,51 @@ class PlayerMatchStatInline(admin.TabularInline):
     extra = 0
 
 
+class TableRowInline(admin.TabularInline):
+    """The whole league table on the competition's page: update every team, then Save once."""
+
+    model = TableRow
+    fields = (
+        "opponent", "won", "drawn", "lost", "goals_for", "goals_against",
+        "points_adjustment", "played_col", "gd_col", "points_col",
+    )
+    # Worked out from the other numbers, so shown but never typed
+    readonly_fields = ("played_col", "gd_col", "points_col")
+    # A search box for the team. The + beside it adds a brand-new team with its logo
+    autocomplete_fields = ("opponent",)
+
+    def get_extra(self, request, obj=None, **kwargs):
+        """A brand-new table gets 10 empty lines to fill in; after that, none."""
+        if obj is None or not obj.table_rows.exists():
+            return 10
+        return 0
+
+    @admin.display(description="P")
+    def played_col(self, row):
+        return row.played
+
+    @admin.display(description="GD")
+    def gd_col(self, row):
+        return row.goal_difference
+
+    @admin.display(description="Pts")
+    def points_col(self, row):
+        return row.points
+
+
 @admin.register(Competition)
 class CompetitionAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "season")
+    list_display = ("logo_preview", "name", "kind", "season")
+    list_display_links = ("logo_preview", "name")
     list_filter = ("kind", "season")
     # Also needed for the competition search box on the Match form
     search_fields = ("name",)
+    # The league table sits at the bottom of each competition
+    inlines = [TableRowInline]
+
+    @admin.display(description="Logo")
+    def logo_preview(self, competition):
+        return logo_thumbnail(competition.logo)
 
 
 @admin.register(Opponent)
@@ -25,20 +75,13 @@ class OpponentAdmin(admin.ModelAdmin):
     list_display = ("logo_preview", "name")
     # Clicking either the logo or the name opens the opponent
     list_display_links = ("logo_preview", "name")
-    # Also needed for the opponent search box on the Match form
+    # Also needed for the opponent search box on the Match form and the league table
     search_fields = ("name",)
 
     # @admin.display turns a method into a column; description is the column heading
     @admin.display(description="Logo")
     def logo_preview(self, opponent):
-        """A small picture of the logo in the list, or a dash when there isn't one."""
-        if not opponent.logo:
-            return "–"
-        # format_html builds HTML safely: the address is escaped, so it can never break the page
-        return format_html(
-            '<img src="{}" alt="" style="width:40px;height:40px;object-fit:contain">',
-            opponent.logo.url,
-        )
+        return logo_thumbnail(opponent.logo)
 
 
 @admin.register(Match)

@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.db.models.functions import Lower
 
 
@@ -14,6 +15,8 @@ class Competition(models.Model):
     season = models.CharField(max_length=20)
     # Lets the website show only official games, or only friendlies
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.OFFICIAL)
+    # Optional badge shown above the league table, e.g. the league's own emblem
+    logo = models.ImageField(upload_to="competitions/", blank=True)
 
     class Meta:
         # The same competition name can repeat across seasons, but not within one
@@ -23,6 +26,18 @@ class Competition(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.season})"
+
+    def standings(self):
+        """
+        The league table from top to bottom: points, then goal difference,
+        then goals scored, then name (A to Z).
+
+        A league has 10-20 teams, so sorting them in Python is instant, and it
+        keeps the points rule in one place: TableRow.points below.
+        """
+        rows = list(self.table_rows.select_related("opponent"))
+        rows.sort(key=lambda row: (-row.points, -row.goal_difference, -row.goals_for, row.team_name.lower()))
+        return rows
 
 
 class Opponent(models.Model):
@@ -141,3 +156,74 @@ class PlayerMatchStat(models.Model):
 
     def __str__(self):
         return f"{self.player.display_name} in {self.match}"
+
+
+class TableRow(models.Model):
+    """One team's line in a competition's league table, copied from the organiser's table."""
+
+    # CASCADE: deleting a competition removes its table too
+    competition = models.ForeignKey(Competition, on_delete=models.CASCADE, related_name="table_rows")
+    # The team on this line. Left empty, the line is Kenkey Boys.
+    # PROTECT: a team can't be deleted while it's in a table
+    opponent = models.ForeignKey(
+        Opponent,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="table_rows",
+        help_text="Leave empty for Kenkey Boys.",
+    )
+
+    # Typed in from the organiser's table after each round.
+    # The short names ("W", "GF"...) become the column headings in the admin
+    won = models.PositiveSmallIntegerField("W", default=0)
+    drawn = models.PositiveSmallIntegerField("D", default=0)
+    lost = models.PositiveSmallIntegerField("L", default=0)
+    goals_for = models.PositiveSmallIntegerField("GF", default=0)
+    goals_against = models.PositiveSmallIntegerField("GA", default=0)
+    # Points the organiser adds or takes away, e.g. -3 for fielding an ineligible player
+    points_adjustment = models.SmallIntegerField(
+        "Pts +/-",
+        default=0,
+        help_text="Points added or taken away by the organiser, e.g. -3.",
+    )
+
+    class Meta:
+        # In the admin: Kenkey Boys first (no opponent), then the rest A to Z
+        ordering = [Lower("opponent__name").asc(nulls_first=True)]
+        constraints = [
+            # Each team appears once per table
+            models.UniqueConstraint(fields=["competition", "opponent"], name="one_row_per_team_per_competition"),
+            # Only one Kenkey Boys line per table. "condition" makes this rule
+            # apply only to lines with no opponent
+            models.UniqueConstraint(
+                fields=["competition"],
+                condition=Q(opponent__isnull=True),
+                name="one_kenkey_row_per_competition",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.team_name} in {self.competition}"
+
+    @property
+    def is_us(self):
+        """True for Kenkey Boys' own line, so the website can highlight it."""
+        return self.opponent_id is None
+
+    @property
+    def team_name(self):
+        return "Kenkey Boys" if self.is_us else self.opponent.name
+
+    @property
+    def played(self):
+        return self.won + self.drawn + self.lost
+
+    @property
+    def goal_difference(self):
+        return self.goals_for - self.goals_against
+
+    @property
+    def points(self):
+        # 3 for a win, 1 for a draw, plus any adjustment from the organiser
+        return self.won * 3 + self.drawn + self.points_adjustment
