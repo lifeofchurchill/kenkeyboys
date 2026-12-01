@@ -6,6 +6,8 @@
 {# This page's own styles, placed into the extra_css slot in base.html #}
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'website/css/home.css' %}">
+  {# Series styles: the band under the countdown and the Bo5 tags in recent form #}
+  <link rel="stylesheet" href="{% static 'website/css/series.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -107,7 +109,10 @@
         <h2 class="card__label">Next match</h2>
         {% if next_match %}
           {# The date filter formats the time; "D j M, H:i" gives e.g. "Sat 22 Nov, 20:00" #}
-          <span class="live-dot">{{ next_match.competition.name }} · {{ next_match.kickoff|date:"D j M, H:i" }}</span>
+          <span class="live-dot">
+            {{ next_match.competition.name }}{% if next_match.is_series %} · Best of {{ next_match.best_of }}{% endif %}
+            · {{ next_match.kickoff|date:"D j M, H:i" }}
+          </span>
         {% endif %}
       </div>
 
@@ -136,6 +141,18 @@
             </div>
           {% endfor %}
         </div>
+
+        {% if next_match.is_series %}
+          {# A series gets a band under the countdown, with one circle per game #}
+          <div class="next-series">
+            <span class="next-series__label">Best of {{ next_match.best_of }} series</span>
+            <span class="next-series__games" aria-hidden="true">
+              {# Templates can't count to a number, so this loops over a string that long: #}
+              {# "x"|ljust:5 is "x" padded to 5 characters, and looping over it runs 5 times #}
+              {% for slot in "x"|ljust:next_match.best_of %}<span class="next-series__dot"></span>{% endfor %}
+            </span>
+          </div>
+        {% endif %}
       {% else %}
         <p class="empty">No fixture scheduled yet. Check back soon.</p>
       {% endif %}
@@ -152,7 +169,11 @@
           <li class="form-list__row">
             {# match.result is "W", "D" or "L"; |lower turns it into the class result-badge--w, --d or --l #}
             <span class="result-badge result-badge--{{ match.result|lower }}">{{ match.result }}</span>
-            <span class="form-list__opponent">vs {{ match.opponent.name }}</span>
+            <span class="form-list__opponent">
+              vs {{ match.opponent.name }}
+              {# A series is tagged, so its score reads as games won #}
+              {% if match.is_series %}<span class="form-list__series" title="Best of {{ match.best_of }} series">Bo{{ match.best_of }}</span>{% endif %}
+            </span>
             <span class="form-list__score">{{ match.our_score }}–{{ match.opponent_score }}</span>
           </li>
         {% empty %}
