@@ -149,7 +149,8 @@
             {% include "website/partials/opponent_badge.html" with opponent=match.opponent size="sm" %}
 
             <span class="match-row__info">
-              <span class="match-row__competition">{{ match.competition.name }}</span>
+              {# A series says so, so its score reads as games won (e.g. 3–1) #}
+              <span class="match-row__competition">{{ match.competition.name }}{% if match.is_series %} · Best of {{ match.best_of }}{% endif %}</span>
               <span class="match-row__teams">Kenkey Boys <span class="match-row__vs">vs</span> {{ match.opponent.name }}</span>
             </span>
 

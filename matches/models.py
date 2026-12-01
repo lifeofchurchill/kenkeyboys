@@ -70,12 +70,15 @@ class Opponent(models.Model):
 
 
 class Match(models.Model):
-    """One game, created by the captain: a fixture before kick-off, a result after."""
+    """One fixture, created by the captain: a single game, or a whole series (e.g. best of 5)."""
 
     class Status(models.TextChoices):
         UPCOMING = "upcoming", "Upcoming"
         FINISHED = "finished", "Finished"
         CANCELLED = "cancelled", "Cancelled"
+
+    # How many games the fixture is. 1 is a normal game; 3, 5 or 7 is a series
+    BEST_OF_CHOICES = [(1, "Single game"), (3, "Best of 3"), (5, "Best of 5"), (7, "Best of 7")]
 
     # PROTECT: a competition cannot be deleted while it still has matches,
     # so results never lose the competition they belong to
@@ -93,14 +96,21 @@ class Match(models.Model):
     )
     kickoff = models.DateTimeField()
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.UPCOMING)
+    # A series is ONE fixture: the import fills in every game, and the score becomes games won
+    best_of = models.PositiveSmallIntegerField(
+        "format",
+        choices=BEST_OF_CHOICES,
+        default=1,
+        help_text="For a series against one club (e.g. best of 5), create one fixture and pick it here.",
+    )
 
     # Empty until the match is played. null=True lets the database store "no score yet",
-    # which is different from a score of 0
+    # which is different from a score of 0. For a series, these are games won by each side
     our_score = models.PositiveSmallIntegerField(null=True, blank=True)
     opponent_score = models.PositiveSmallIntegerField(null=True, blank=True)
 
     # EA's own id for the game whose result is shown. Empty until the import fills it in.
-    # editable=False keeps it out of the admin form
+    # A series keeps its EA ids on each game instead. editable=False keeps it out of the admin form
     ea_match_id = models.CharField(max_length=30, unique=True, null=True, blank=True, editable=False)
 
     # Ticked by the captain once the result is right.
@@ -119,6 +129,10 @@ class Match(models.Model):
         return f"Kenkey Boys vs {self.opponent} ({self.kickoff:%d %b %Y})"
 
     @property
+    def is_series(self):
+        return self.best_of > 1
+
+    @property
     def result(self):
         """W, D or L for a finished match; None if it has not been played."""
         if self.status != self.Status.FINISHED or self.our_score is None or self.opponent_score is None:
@@ -129,9 +143,48 @@ class Match(models.Model):
             return "L"
         return "D"
 
+    def update_series_score(self):
+        """For a series: the score becomes games won by each side. Drawn games count for neither."""
+        games = list(self.games.all())
+        if not games:
+            return
+        self.our_score = sum(1 for game in games if game.our_score > game.opponent_score)
+        self.opponent_score = sum(1 for game in games if game.our_score < game.opponent_score)
+        self.save(update_fields=["our_score", "opponent_score"])
+
+
+class SeriesGame(models.Model):
+    """One game inside a series fixture (e.g. game 3 of a best of 5)."""
+
+    # CASCADE: deleting the fixture removes its games too
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="games")
+    number = models.PositiveSmallIntegerField()                 # 1, 2, 3...
+    played_at = models.DateTimeField(null=True, blank=True)     # when EA says the game ended
+    our_score = models.PositiveSmallIntegerField()
+    opponent_score = models.PositiveSmallIntegerField()
+    # EA's id for this game, so the import never uses the same game twice
+    ea_match_id = models.CharField(max_length=30, unique=True, null=True, blank=True)
+
+    class Meta:
+        ordering = ["number"]
+        constraints = [
+            models.UniqueConstraint(fields=["match", "number"], name="one_game_number_per_series")
+        ]
+
+    def __str__(self):
+        return f"Game {self.number} of {self.match}"
+
+    @property
+    def result(self):
+        if self.our_score > self.opponent_score:
+            return "W"
+        if self.our_score < self.opponent_score:
+            return "L"
+        return "D"
+
 
 class PlayerMatchStat(models.Model):
-    """What one player did in one match."""
+    """What one player did in one match (for a series: added up across all its games)."""
 
     # CASCADE: deleting a match removes its stat rows too; they mean nothing without it
     match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="stats")

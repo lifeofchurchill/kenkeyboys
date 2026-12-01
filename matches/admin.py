@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
-from .models import Competition, Match, Opponent, PlayerMatchStat, TableRow
+from .models import Competition, Match, Opponent, PlayerMatchStat, SeriesGame, TableRow
 
 
 def logo_thumbnail(image):
@@ -13,6 +13,16 @@ def logo_thumbnail(image):
         '<img src="{}" alt="" style="width:40px;height:40px;object-fit:contain">',
         image.url,
     )
+
+
+class SeriesGameInline(admin.TabularInline):
+    """Each game of a series, on the Match edit page. Filled in by the import; editable to fix one by hand."""
+
+    model = SeriesGame
+    fields = ("number", "played_at", "our_score", "opponent_score", "ea_match_id")
+    readonly_fields = ("ea_match_id",)
+    extra = 0
+    verbose_name_plural = "Series games (best of 3, 5 or 7 only)"
 
 
 class PlayerMatchStatInline(admin.TabularInline):
@@ -62,6 +72,9 @@ class CompetitionAdmin(admin.ModelAdmin):
     list_filter = ("kind", "season")
     # Also needed for the competition search box on the Match form
     search_fields = ("name",)
+    # Newest first, in the list and in the search box. A fixed order also stops Django's
+    # "unordered object_list" warning when it pages through the results
+    ordering = ("-pk",)
     # The league table sits at the bottom of each competition
     inlines = [TableRowInline]
 
@@ -106,11 +119,11 @@ class OpponentAdmin(admin.ModelAdmin):
 @admin.register(Match)
 class MatchAdmin(admin.ModelAdmin):
     list_display = (
-        "kickoff", "opponent", "competition", "status",
+        "kickoff", "opponent", "competition", "best_of", "status",
         "our_score", "opponent_score", "result", "result_confirmed",
     )
     # competition__kind filters by a field on the linked competition
-    list_filter = ("status", "result_confirmed", "competition__kind", "competition")
+    list_filter = ("status", "best_of", "result_confirmed", "competition__kind", "competition")
     # opponent__name searches the name on the linked opponent
     search_fields = ("opponent__name",)
     date_hierarchy = "kickoff"
@@ -123,5 +136,12 @@ class MatchAdmin(admin.ModelAdmin):
     autocomplete_fields = ("opponent", "competition")
     # Fetch each row's competition and opponent in the same query as the list
     list_select_related = ("competition", "opponent")
-    # Embed the stats table at the bottom of each match
-    inlines = [PlayerMatchStatInline]
+    # The series games (if any), then the stats table, at the bottom of each match
+    inlines = [SeriesGameInline, PlayerMatchStatInline]
+
+    def save_related(self, request, form, formsets, change):
+        """After saving: if this is a series, recount the score as games won, in case a game was edited by hand."""
+        super().save_related(request, form, formsets, change)
+        match = form.instance
+        if match.is_series:
+            match.update_series_score()
