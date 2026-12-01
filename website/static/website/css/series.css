@@ -1,0 +1,94 @@
+/* ---------- Best-of series (match page) ---------- */
+
+/* The line under the big score: explains that it counts games won */
+.series-note {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.75;            /* takes the scoreboard's own text colour, just quieter */
+}
+
+/* The list of games: one card per game */
+.series-games {
+  list-style: none;
+  margin: 0 0 2.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.series-game {
+  --result: #9b958a;                       /* a draw is grey */
+  display: grid;
+  grid-template-columns: 1fr auto 6rem;    /* game number | score | result */
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  background: #ffffff;
+  border: 1px solid #ebe5d8;
+  border-left: 6px solid var(--result);    /* coloured stripe by result */
+  border-radius: 12px;
+}
+
+.series-game--w { --result: #c9a24d; }     /* won: gold */
+.series-game--l { --result: #161616; }     /* lost: black */
+
+.series-game__number {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f6a60;
+}
+
+.series-game__score {
+  font-family: "Alfa Slab One", serif;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #161616;
+  /* Every digit the same width, so the scores line up down the list */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small result label on the right, filled with the result colour */
+.series-game__result {
+  justify-self: end;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: var(--result);
+  color: #ffffff;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Gold needs dark text to stay readable */
+.series-game--w .series-game__result {
+  color: #161616;
+}
+
+/* The small print above the team sheet */
+.series-sheet-note {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.9rem;
+  color: #6f6a60;
+}
+
+/* Phones: a little tighter */
+@media (max-width: 480px) {
+  .series-game {
+    grid-template-columns: 1fr auto 4.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .series-game__score {
+    font-size: 1.35rem;
+  }
+}
