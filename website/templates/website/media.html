@@ -1,0 +1,65 @@
+{% extends "website/base.html" %}
+{% load static %}
+
+{% block title %}Media · Kenkey Boys FC{% endblock %}
+{% block description %}Match highlights and videos from Kenkey Boys Football Club.{% endblock %}
+
+{# This page's own styles, placed into the extra_css slot in base.html #}
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'website/css/media.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="page-band">
+  <div class="container">
+    <p class="eyebrow">Highlights &amp; videos</p>
+    <h1 class="page-band__title">Media</h1>
+  </div>
+</section>
+
+<section class="container section">
+  {% if featured %}
+
+    {# ---------- The newest video, big ---------- #}
+    <article class="video-feature reveal">
+      {% include "website/partials/video_player.html" with video=featured %}
+      <div class="video-feature__body">
+        <span class="tag tag--gold">Latest</span>
+        <h2 class="video-feature__title">{{ featured.title }}</h2>
+        {% if featured.match %}
+          {# Links to the fixture's page, e.g. "vs Test Ur Might · Best of 5" #}
+          <p class="video-meta">
+            <a href="{% url 'website:match_detail' featured.match.pk %}">vs {{ featured.match.opponent.name }}{% if featured.match.is_series %} · Best of {{ featured.match.best_of }}{% endif %}</a>
+          </p>
+        {% endif %}
+        <p class="video-meta"><time datetime="{{ featured.published_at|date:'c' }}">{{ featured.published_at|date:"j F Y" }}</time></p>
+      </div>
+    </article>
+
+    {# ---------- Every other video, in a grid ---------- #}
+    {% if videos %}
+      <div class="section-head reveal">
+        <p class="eyebrow">More videos</p>
+        <h2 class="section-title">All highlights</h2>
+      </div>
+      <div class="video-grid reveal">
+        {% for video in videos %}
+          <article class="video-card">
+            {% include "website/partials/video_player.html" %}
+            <h3 class="video-card__title">{{ video.title }}</h3>
+            <p class="video-meta">
+              {% if video.match %}
+                <a href="{% url 'website:match_detail' video.match.pk %}">vs {{ video.match.opponent.name }}</a> ·
+              {% endif %}
+              <time datetime="{{ video.published_at|date:'c' }}">{{ video.published_at|date:"j M Y" }}</time>
+            </p>
+          </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+  {% else %}
+    <p class="empty">No videos yet. Highlights from our next series will land here.</p>
+  {% endif %}
+</section>
+{% endblock %}

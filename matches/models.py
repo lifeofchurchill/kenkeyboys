@@ -1,6 +1,10 @@
+import re
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 
 class Competition(models.Model):
@@ -280,3 +284,59 @@ class TableRow(models.Model):
     def points(self):
         # 3 for a win, 1 for a draw, plus any adjustment from the organiser
         return self.won * 3 + self.drawn + self.points_adjustment
+
+
+# Finds the 11-character video ID in any common YouTube link:
+# youtu.be/ID, youtube.com/watch?v=ID, youtube.com/shorts/ID, /embed/ID or /live/ID
+YOUTUBE_ID = re.compile(
+    r"(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/))([A-Za-z0-9_-]{11})"
+)
+
+
+class Highlight(models.Model):
+    """A highlights video hosted on YouTube, shown on the Media page and on its match's page."""
+
+    title = models.CharField(max_length=120)
+    youtube_url = models.URLField(
+        "YouTube link",
+        help_text="Copy it from the video's Share button on YouTube, e.g. https://youtu.be/abc123XYZ00",
+    )
+    # Optional link to the fixture or series. SET_NULL: deleting the match keeps the video
+    match = models.ForeignKey(
+        Match,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="highlights",
+        help_text="Optional: the fixture or series these highlights are from.",
+    )
+    # A time in the future hides the video until then, like scheduled news
+    published_at = models.DateTimeField("show from", default=timezone.now)
+
+    class Meta:
+        ordering = ["-published_at"]   # newest first
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        """Runs when the admin form is saved: refuse links that aren't YouTube videos."""
+        if self.youtube_url and not self.youtube_id:
+            raise ValidationError({"youtube_url": "That doesn't look like a YouTube video link. "
+                                                  "Use the link from the video's Share button."})
+
+    @property
+    def youtube_id(self):
+        """The video's ID, e.g. "abc123XYZ00", or None if the link isn't a YouTube video."""
+        found = YOUTUBE_ID.search(self.youtube_url or "")
+        return found.group(1) if found else None
+
+    @property
+    def embed_url(self):
+        # youtube-nocookie.com: YouTube's privacy mode, no tracking cookies until the video is played
+        return f"https://www.youtube-nocookie.com/embed/{self.youtube_id}"
+
+    @property
+    def thumbnail_url(self):
+        # YouTube makes this picture for every video automatically
+        return f"https://i.ytimg.com/vi/{self.youtube_id}/hqdefault.jpg"

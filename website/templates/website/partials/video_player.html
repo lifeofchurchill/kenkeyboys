@@ -1,0 +1,10 @@
+{# One highlight video: just its thumbnail and a play button until it's clicked. #}
+{# The script at the bottom of base.html swaps in YouTube's player on click (using data-embed). #}
+{# Without JavaScript, the link simply opens the video on YouTube in a new tab #}
+<a class="video-player" href="{{ video.youtube_url }}" target="_blank" rel="noopener"
+   data-embed="{{ video.embed_url }}" aria-label="Play video: {{ video.title }}">
+  <img class="video-player__thumb" src="{{ video.thumbnail_url }}" alt="" loading="lazy">
+  <span class="video-player__play" aria-hidden="true">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>
+  </span>
+</a>

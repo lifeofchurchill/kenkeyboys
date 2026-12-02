@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
-from .models import Competition, Match, Opponent, PlayerMatchStat, SeriesGame, TableRow
+from .models import Competition, Highlight, Match, Opponent, PlayerMatchStat, SeriesGame, TableRow
 
 
 def logo_thumbnail(image):
@@ -124,7 +124,8 @@ class MatchAdmin(admin.ModelAdmin):
     )
     # competition__kind filters by a field on the linked competition
     list_filter = ("status", "best_of", "result_confirmed", "competition__kind", "competition")
-    # opponent__name searches the name on the linked opponent
+    # opponent__name searches the name on the linked opponent.
+    # Also needed for the match search box on the Highlight form
     search_fields = ("opponent__name",)
     date_hierarchy = "kickoff"
     # Lets the captain tick "Result confirmed" straight from the list, then press Save
@@ -145,3 +146,37 @@ class MatchAdmin(admin.ModelAdmin):
         match = form.instance
         if match.is_series:
             match.update_series_score()
+
+
+@admin.register(Highlight)
+class HighlightAdmin(admin.ModelAdmin):
+    list_display = ("thumbnail", "title", "match", "published_at")
+    # Clicking the picture or the title opens the highlight
+    list_display_links = ("thumbnail", "title")
+    search_fields = ("title", "match__opponent__name")
+    date_hierarchy = "published_at"
+    # A search box for the match instead of a long dropdown
+    autocomplete_fields = ("match",)
+    # The preview sits under the link, so you can check it's the right video
+    fields = ("title", "youtube_url", "preview", "match", "published_at")
+    readonly_fields = ("preview",)
+    list_select_related = ("match__opponent",)
+
+    @admin.display(description="Video")
+    def thumbnail(self, highlight):
+        """A small YouTube thumbnail in the list, or a dash if the link isn't valid."""
+        if not highlight.youtube_id:
+            return "–"
+        return format_html('<img src="{}" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:4px">',
+                           highlight.thumbnail_url)
+
+    @admin.display(description="Preview")
+    def preview(self, highlight):
+        """A bigger thumbnail on the edit page that opens the video on YouTube. Appears after the first save."""
+        if not highlight.pk or not highlight.youtube_id:
+            return "Shows here after you save a valid YouTube link."
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener">'
+            '<img src="{}" alt="" style="width:320px;height:180px;object-fit:cover;border-radius:6px"></a>',
+            highlight.youtube_url, highlight.thumbnail_url,
+        )

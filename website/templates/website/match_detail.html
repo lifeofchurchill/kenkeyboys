@@ -3,10 +3,11 @@
 
 {% block title %}Kenkey Boys vs {{ match.opponent.name }} · Kenkey Boys FC{% endblock %}
 
-{# Shares its stylesheet with the fixtures and results page, plus the series styles #}
+{# Shares its stylesheet with the fixtures and results page, plus the series and video styles #}
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'website/css/matches.css' %}">
   <link rel="stylesheet" href="{% static 'website/css/series.css' %}">
+  <link rel="stylesheet" href="{% static 'website/css/media.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -72,6 +73,25 @@
     {% endif %}
   </div>
 </section>
+
+{% if highlights %}
+  {# ---------- Highlight videos linked to this match (added in the admin) ---------- #}
+  <section class="container section match-highlights">
+    <div class="section-head reveal">
+      <p class="eyebrow">Highlights</p>
+      <h2 class="section-title">Watch the {% if match.is_series %}series{% else %}match{% endif %}</h2>
+    </div>
+    <div class="match-videos reveal">
+      {% for video in highlights %}
+        <article class="video-card">
+          {% include "website/partials/video_player.html" %}
+          <h3 class="video-card__title">{{ video.title }}</h3>
+        </article>
+      {% endfor %}
+    </div>
+    <a class="text-link" href="{% url 'website:media' %}">All videos</a>
+  </section>
+{% endif %}
 
 {% if match.result %}
   {# ---------- Report: only once the match is finished ---------- #}

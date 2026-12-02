@@ -81,6 +81,7 @@
         <a href="{% url 'website:matches' %}" {% if active_page == "matches" %}aria-current="page"{% endif %}>Matches</a>
         <a href="{% url 'website:players' %}" {% if active_page == "players" %}aria-current="page"{% endif %}>Squad</a>
         <a href="{% url 'website:news' %}" {% if active_page == "news" %}aria-current="page"{% endif %}>News</a>
+        <a href="{% url 'website:media' %}" {% if active_page == "media" %}aria-current="page"{% endif %}>Media</a>
         <a href="{% url 'website:honours' %}" {% if active_page == "honours" %}aria-current="page"{% endif %}>Honours</a>
         <a href="{% url 'website:about' %}" {% if active_page == "about" %}aria-current="page"{% endif %}>About</a>
         <a class="btn btn--gold" href="{% url 'website:join' %}" {% if active_page == "join" %}aria-current="page"{% endif %}>Join the club</a>
@@ -103,5 +104,29 @@
       <small>&copy; {% now "Y" %} Kenkey Boys Football Club · Est. 2026</small>
     </div>
   </footer>
+
+  {# ---------- Highlight videos ---------- #}
+  {# A video shows only its thumbnail until clicked, so pages stay fast. On click, the #}
+  {# thumbnail is swapped for YouTube's player, which starts playing straight away. #}
+  {# One listener on the whole page handles every video, on any page #}
+  <script>
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest("[data-embed]");
+      if (!link) return;                  // the click wasn't on a video
+      event.preventDefault();             // don't follow the link to YouTube
+
+      var frame = document.createElement("iframe");
+      frame.src = link.dataset.embed + "?autoplay=1&rel=0";
+      frame.title = link.getAttribute("aria-label") || "Video";
+      frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      frame.className = "video-player__frame";
+
+      var box = document.createElement("div");
+      box.className = "video-player";
+      box.appendChild(frame);
+      link.replaceWith(box);
+    });
+  </script>
 </body>
 </html>

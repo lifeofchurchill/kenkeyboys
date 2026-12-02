@@ -1,0 +1,155 @@
+/* ---------- Media page: highlight videos ---------- */
+
+/* A video box: always 16:9, rounded, dark while the thumbnail loads */
+.video-player {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #161616;
+}
+
+/* The thumbnail fills the box (cover crops YouTube's black bars) */
+.video-player__thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+/* A soft dark fade at the bottom so the play button always stands out */
+.video-player::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0) 55%);
+  pointer-events: none;
+}
+
+/* Gold play button in the middle */
+.video-player__play {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 72px;
+  height: 72px;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  padding-left: 4px;                 /* nudges the triangle to look centred */
+  border-radius: 50%;
+  background: #c9a24d;
+  color: #161616;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease;
+}
+
+.video-player:hover .video-player__thumb { transform: scale(1.04); }
+.video-player:hover .video-player__play,
+.video-player:focus-visible .video-player__play { transform: scale(1.1); }
+
+/* Keyboard users see which video is selected */
+.video-player:focus-visible {
+  outline: 3px solid #c9a24d;
+  outline-offset: 3px;
+}
+
+/* YouTube's player, once a video is clicked */
+.video-player__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---------- The newest video, big ---------- */
+.video-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);   /* video | text */
+  gap: 2rem;
+  align-items: center;
+  margin-bottom: 3rem;
+}
+
+.video-feature__title {
+  margin: 0.75rem 0 0.5rem;
+  font-family: "Alfa Slab One", serif;
+  font-weight: 400;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  line-height: 1.1;
+  color: #161616;
+}
+
+/* The small line under a title: match link and date */
+.video-meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  color: #6f6a60;
+}
+
+.video-meta a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #c9a24d;
+  text-underline-offset: 3px;
+}
+
+/* ---------- All the other videos ---------- */
+.video-grid {
+  display: grid;
+  /* As many 280px+ columns as fit: 3 on a laptop, 2 on a tablet, 1 on a phone */
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.75rem;
+}
+
+.video-card__title {
+  margin: 0.85rem 0 0;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: #161616;
+}
+
+/* ---------- Match page: the match's own highlights ---------- */
+
+/* Less space under this section, so the report below follows on closely */
+.match-highlights {
+  padding-bottom: 0;
+}
+
+/* One video fills the width (up to a comfortable size); two or more sit side by side */
+.match-videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.75rem;
+  max-width: 1000px;
+  margin-bottom: 1.25rem;
+}
+
+/* Tablets and phones: the big video's text drops under it */
+@media (max-width: 860px) {
+  .video-feature {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+}
+
+/* Phones: one video per row on the match page too */
+@media (max-width: 480px) {
+  .match-videos {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* People who ask their device for less motion get no zoom effects */
+@media (prefers-reduced-motion: reduce) {
+  .video-player__thumb,
+  .video-player__play {
+    transition: none;
+  }
+}

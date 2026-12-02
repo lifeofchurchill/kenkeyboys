@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from club.models import NewsPost, Player, Trophy
-from matches.models import Competition, Match
+from matches.models import Competition, Highlight, Match
 
 from .forms import TrialRequestForm
 from .models import ClubInfo, Milestone
@@ -258,14 +258,38 @@ def match_detail(request, pk):
     # The man of the match's line, or None. next() takes the first one found
     motm = next((line for line in stats if line.is_motm), None)
 
+    # This match's highlight videos that are already showing, newest first.
+    # Ones scheduled for later, or saved with a bad link, are left out
+    highlights = [
+        video for video in match.highlights.filter(published_at__lte=timezone.now()) if video.youtube_id
+    ]
+
     context = {
         "active_page": "matches",
         "match": match,
         "stats": stats,
         "scorers": scorers,
         "motm": motm,
+        "highlights": highlights,
     }
     return render(request, "website/match_detail.html", context)
+
+
+def media(request):
+    """The Media page, at /highlights/: the newest video big at the top, the rest in a grid below."""
+    # Only videos whose "show from" time has arrived, with their match fetched in the same query
+    published = Highlight.objects.filter(published_at__lte=timezone.now()).select_related(
+        "match__opponent", "match__competition"
+    )
+    # Skip any saved with a link that isn't a YouTube video, so a typo can never break the page
+    videos = [video for video in published if video.youtube_id]
+
+    context = {
+        "active_page": "media",
+        "featured": videos[0] if videos else None,
+        "videos": videos[1:],
+    }
+    return render(request, "website/media.html", context)
 
 
 def honours(request):
