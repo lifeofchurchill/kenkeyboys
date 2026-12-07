@@ -1,0 +1,102 @@
+/* Stream button: "Watch live" before the game, "Live now" during it, "Watch back" after it */
+
+.stream {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* In the fixtures and results list: the small button sits right under its match row, on the right */
+.stream--row {
+  margin-top: 0.4rem;
+  align-items: flex-end;
+}
+
+.stream-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stream-btn:hover {
+  transform: translateY(-1px);
+}
+
+/* Clear outline for keyboard users */
+.stream-btn:focus-visible {
+  outline: 3px solid #e2b45c;
+  outline-offset: 3px;
+}
+
+/* Before kick-off: gold outline, calm */
+.stream-btn--upcoming {
+  border: 2px solid #e2b45c;
+  color: #e2b45c;
+  background: transparent;
+}
+
+/* During the game: red with a pulsing glow, so nobody misses that it's live */
+.stream-btn--live {
+  background: #d62828;
+  color: #fff;
+  animation: stream-glow 1.8s infinite;
+}
+
+/* After the game: solid gold */
+.stream-btn--replay {
+  background: #e2b45c;
+  color: #14100a;
+}
+
+/* The little dot in front of "Watch live" / "Live now" */
+.stream-btn__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.stream-btn--live .stream-btn__dot {
+  animation: stream-blink 1s infinite;
+}
+
+.stream-note {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+/* Smaller version for lists: home page next-match card and the fixtures list */
+.stream-btn--sm {
+  padding: 0.4rem 0.85rem;
+  font-size: 0.75rem;
+  gap: 0.45rem;
+}
+
+@keyframes stream-blink {
+  50% { opacity: 0.25; }
+}
+
+@keyframes stream-glow {
+  0%   { box-shadow: 0 0 0 0 rgba(214, 40, 40, 0.55); }
+  70%  { box-shadow: 0 0 0 12px rgba(214, 40, 40, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(214, 40, 40, 0); }
+}
+
+/* Respect people who switch animations off on their phone */
+@media (prefers-reduced-motion: reduce) {
+  .stream-btn--live,
+  .stream-btn--live .stream-btn__dot {
+    animation: none;
+  }
+}

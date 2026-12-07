@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="{% static 'website/css/matches.css' %}">
   {# The league table's styles, kept in their own file #}
   <link rel="stylesheet" href="{% static 'website/css/league.css' %}">
+  {# The small Watch live / Watch back buttons under the match rows #}
+  <link rel="stylesheet" href="{% static 'website/css/stream.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -128,7 +130,11 @@
           </table>
         </div>
 
-        <p class="league__note">Sorted by points, then goal difference, then goals scored. Updated after each round from the organiser's table.</p>
+        {# The Sunday League table now updates itself; any other table is still typed in from the organiser's #}
+        <p class="league__note">
+          Sorted by points, then goal difference, then goals scored.
+          {% if "Sunday League" in competition.name %}Updated automatically from the league's website.{% else %}Updated after each round from the organiser's table.{% endif %}
+        </p>
       </section>
     {% empty %}
       <p class="empty">The league table appears here once a competition starts.</p>
@@ -165,6 +171,13 @@
               <span class="match-row__score">{{ match.kickoff|date:"H:i" }}</span>
             {% endif %}
           </a>
+
+          {# The stream button sits under the row, not inside it: a link can't go inside another link #}
+          {% if match.stream_state %}
+            <div class="stream stream--row">
+              {% include "website/partials/stream_button.html" with match=match small=True %}
+            </div>
+          {% endif %}
         </li>
       {% empty %}
         <li class="empty">

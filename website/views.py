@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
@@ -8,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from club.models import NewsPost, Player, Trophy
+from matches.league_sync import maybe_sync
 from matches.models import Competition, Highlight, Match
 
 from .forms import TrialRequestForm
@@ -24,6 +27,10 @@ TRIAL_WINDOW_SECONDS = 60 * 60
 # How many stories the News page shows at a time
 NEWS_PER_PAGE = 9
 
+# The longest a fixture can still be "live" after kick-off (a best of 7 series runs about 4 hours).
+# Used to find a game that's being played right now
+LONGEST_LIVE = timedelta(hours=4)
+
 
 def countdown_parts(kickoff, now):
     """Split the time until kick-off into days, hours, minutes and seconds."""
@@ -37,17 +44,24 @@ def countdown_parts(kickoff, now):
 
 def home(request):
     """The home page: match report banner, next match, recent form, latest news and honours."""
+    # Copy any new fixtures and the latest table from the Sunday League site,
+    # at most every 15 minutes, before reading the data
+    maybe_sync()
+
     now = timezone.now()
     # Every match shown on this page needs its competition and opponent,
     # so fetch them in the same query instead of one extra query per match
     matches_with_details = Match.objects.select_related("competition", "opponent")
 
-    # The soonest fixture that has not kicked off yet; None if nothing is scheduled
-    next_match = (
-        matches_with_details.filter(status=Match.Status.UPCOMING, kickoff__gte=now)
-        .order_by("kickoff")
-        .first()
+    # The next match, or the one being played RIGHT NOW: a game stays on the card until
+    # its stream window ends (live_until), so fans see "Live now" exactly when they need it.
+    # Only games that kicked off in the last 4 hours can still be live, so look at those onwards
+    candidates = (
+        matches_with_details.filter(status=Match.Status.UPCOMING, kickoff__gte=now - LONGEST_LIVE)
+        .order_by("kickoff")[:5]
     )
+    # next() takes the first one still live or still to come; None if there isn't one
+    next_match = next((match for match in candidates if match.live_until > now), None)
 
     # Only stories whose publish time has arrived
     published = NewsPost.objects.filter(published_at__lte=now)
@@ -63,6 +77,7 @@ def home(request):
         "featured_report": reports[0] if reports else None,
         "more_reports": reports[1:],
         "next_match": next_match,
+        # During a live game the countdown simply shows zeros (countdown_parts never goes negative)
         "countdown": countdown_parts(next_match.kickoff, now) if next_match else None,
         # The five latest results, newest first
         "recent_results": matches_with_details.filter(status=Match.Status.FINISHED)[:5],
@@ -180,6 +195,10 @@ def matches(request):
       ?show=results, fixtures or table     (default: results)
       ?type=all, official or friendly      (default: all; not used by the table)
     """
+    # Copy any new fixtures and the latest table from the Sunday League site,
+    # at most every 15 minutes, before reading the data
+    maybe_sync()
+
     # request.GET holds the query parameters from the address.
     # Anything unexpected means "results"
     show = request.GET.get("show")

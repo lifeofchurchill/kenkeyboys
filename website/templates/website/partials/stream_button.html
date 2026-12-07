@@ -1,0 +1,18 @@
+{# The stream button: "Watch live" / "Live now" / "Watch back", worked out from the time in the model. #}
+{# Use it anywhere: {% include "website/partials/stream_button.html" with match=some_match small=True %} #}
+{# small=True gives the compact version for lists, without the "on YouTube" words #}
+{% if match.stream_state %}
+  {# target="_blank" opens the stream in a new tab, so fans don't lose our page #}
+  <a class="stream-btn stream-btn--{{ match.stream_state }}{% if small %} stream-btn--sm{% endif %}"
+     href="{{ match.watch_url }}" target="_blank" rel="noopener">
+    {% if match.stream_state == "replay" %}
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+    {% else %}
+      <span class="stream-btn__dot" aria-hidden="true"></span>
+    {% endif %}
+    {# stream_platform comes from the link itself: "YouTube" for our channel #}
+    {{ match.stream_label }}{% if not small and match.stream_platform %} on {{ match.stream_platform }}{% endif %}
+    {# Screen readers are told the link leaves the site #}
+    <span class="visually-hidden"> (opens in a new tab)</span>
+  </a>
+{% endif %}

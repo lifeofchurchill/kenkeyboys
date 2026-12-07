@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -73,6 +74,21 @@ class Opponent(models.Model):
         return self.name[:1].upper()
 
 
+# ---- Streaming ----
+
+# Our YouTube channel. EVERY fixture uses it automatically, so nobody pastes a link per game.
+# A link typed into a fixture's "stream link" box still wins (e.g. one big game's exact replay)
+YOUTUBE_CHANNEL = "https://www.youtube.com/@kenkeyboysfc"
+
+# A YouTube CHANNEL link (not a single video), e.g. https://www.youtube.com/@kenkeyboysfc
+# or .../@kenkeyboysfc/live, even with ?si=... on the end. Captures the @name
+YOUTUBE_CHANNEL_LINK = re.compile(
+    r"^https?://(?:www\.|m\.)?youtube\.com/(@[A-Za-z0-9_.\-]+)(?:/(?:live|streams|videos|featured))?/?(?:\?.*)?$"
+)
+# A Twitch CHANNEL link, e.g. https://www.twitch.tv/somechannel, for any old Twitch link
+TWITCH_CHANNEL = re.compile(r"^https?://(?:www\.|m\.)?twitch\.tv/([A-Za-z0-9_]{3,25})/?$")
+
+
 class Match(models.Model):
     """One fixture, created by the captain: a single game, or a whole series (e.g. best of 5)."""
 
@@ -124,6 +140,20 @@ class Match(models.Model):
         help_text="Tick once the result is correct. The EA import will then never change this match.",
     )
 
+    # Optional now: left empty, the fixture uses our YouTube channel (YOUTUBE_CHANNEL above).
+    # Fill it only for something special, e.g. the exact video of a big game's replay
+    stream_url = models.URLField(
+        "stream link",
+        blank=True,
+        help_text="Optional. Leave empty to use our YouTube channel. Paste a link only to point this game somewhere else.",
+    )
+
+    # The same fixture's ID on the Sunday League website, filled in by the league sync.
+    # It lets the sync update THIS fixture later (new kickoff time, cancelled...) instead
+    # of adding a copy. Empty for friendlies and anything you add by hand.
+    # unique=True: one league fixture can only ever be linked to one of ours
+    league_fixture_id = models.PositiveIntegerField(null=True, blank=True, unique=True, editable=False)
+
     class Meta:
         verbose_name_plural = "matches"  # Django would otherwise write "Matchs"
         # Newest first, which suits a results list
@@ -155,6 +185,75 @@ class Match(models.Model):
         self.our_score = sum(1 for game in games if game.our_score > game.opponent_score)
         self.opponent_score = sum(1 for game in games if game.our_score < game.opponent_score)
         self.save(update_fields=["our_score", "opponent_score"])
+
+    # ---- Stream: what the website shows, depending on the time ----
+
+    @property
+    def stream_link(self):
+        """The link this game uses: one typed into the fixture wins, otherwise our YouTube channel."""
+        return self.stream_url or YOUTUBE_CHANNEL
+
+    @property
+    def stream_platform(self):
+        """'YouTube' or 'Twitch' for the button's wording ("Watch live on YouTube"), or ''."""
+        link = self.stream_link
+        if "youtube.com" in link or "youtu.be" in link:
+            return "YouTube"
+        if "twitch.tv" in link:
+            return "Twitch"
+        return ""
+
+    @property
+    def live_until(self):
+        """
+        Roughly when the stream ends: about 70 minutes for a single game,
+        plus 25 minutes for each extra game of a series (best of 5 is about 3 hours).
+        """
+        return self.kickoff + timedelta(minutes=45 + 25 * self.best_of)
+
+    @property
+    def stream_state(self):
+        """
+        "upcoming" before kickoff, "live" during the game, "replay" after it,
+        or None when there's nothing to show (no link, or the match was cancelled).
+        """
+        if not self.stream_link or self.status == self.Status.CANCELLED:
+            return None
+        if self.status == self.Status.FINISHED:
+            return "replay"
+        now = timezone.now()
+        # Ten minutes early: the stream usually starts before kickoff
+        if now < self.kickoff - timedelta(minutes=10):
+            return "upcoming"
+        if now < self.live_until:
+            return "live"
+        # The time is up even if the result isn't in yet: the game is over
+        return "replay"
+
+    @property
+    def stream_label(self):
+        return {"upcoming": "Watch live", "live": "Live now", "replay": "Watch back"}.get(self.stream_state)
+
+    @property
+    def watch_url(self):
+        """
+        Where the button goes.
+          YouTube channel: ALWAYS the channel's Live tab (/streams). It's a list, so it never
+          plays anything by itself: a scheduled stream sits at the top before the game, the
+          stream that's on now has a red LIVE badge during it, and the replay is first after it.
+          (Not /live: when we're not live yet, YouTube plays our LAST stream there instead.)
+          Twitch channel: its past broadcasts after the game.
+          A single video link (YouTube or Twitch) is always used exactly as it is.
+        """
+        link = self.stream_link
+        youtube = YOUTUBE_CHANNEL_LINK.match(link)
+        if youtube:
+            return f"https://www.youtube.com/{youtube.group(1)}/streams"
+        if self.stream_state == "replay":
+            twitch = TWITCH_CHANNEL.match(link)
+            if twitch:
+                return f"https://www.twitch.tv/{twitch.group(1)}/videos?filter=archives"
+        return link
 
 
 class SeriesGame(models.Model):
@@ -286,6 +385,26 @@ class TableRow(models.Model):
         return self.won * 3 + self.drawn + self.points_adjustment
 
 
+class LeagueSync(models.Model):
+    """
+    A single row that remembers the last time the club site copied fixtures and the
+    table from the Sunday League website. The site refreshes when this is more than
+    15 minutes old, and you can read the last error here if the league site was down.
+    """
+
+    last_attempt = models.DateTimeField(null=True, blank=True)   # when a sync last started
+    last_success = models.DateTimeField(null=True, blank=True)   # when one last finished without errors
+    last_error = models.TextField(blank=True)                    # empty when the last sync worked
+    last_summary = models.CharField(max_length=200, blank=True)  # e.g. "2 fixtures added, 1 updated, table: 10 clubs"
+
+    class Meta:
+        verbose_name = "league sync"
+
+    def __str__(self):
+        when = timezone.localtime(self.last_success).strftime("%d %b %H:%M") if self.last_success else "never"
+        return f"Last synced: {when}"
+
+
 # Finds the 11-character video ID in any common YouTube link:
 # youtu.be/ID, youtube.com/watch?v=ID, youtube.com/shorts/ID, /embed/ID or /live/ID
 YOUTUBE_ID = re.compile(
@@ -334,9 +453,4 @@ class Highlight(models.Model):
     @property
     def embed_url(self):
         # youtube-nocookie.com: YouTube's privacy mode, no tracking cookies until the video is played
-        return f"https://www.youtube-nocookie.com/embed/{self.youtube_id}"
-
-    @property
-    def thumbnail_url(self):
-        # YouTube makes this picture for every video automatically
-        return f"https://i.ytimg.com/vi/{self.youtube_id}/hqdefault.jpg"
+        return

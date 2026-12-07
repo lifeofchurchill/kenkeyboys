@@ -3,11 +3,12 @@
 
 {% block title %}Kenkey Boys vs {{ match.opponent.name }} · Kenkey Boys FC{% endblock %}
 
-{# Shares its stylesheet with the fixtures and results page, plus the series and video styles #}
+{# Shares its stylesheet with the fixtures and results page, plus the series, video and stream styles #}
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'website/css/matches.css' %}">
   <link rel="stylesheet" href="{% static 'website/css/series.css' %}">
   <link rel="stylesheet" href="{% static 'website/css/media.css' %}">
+  <link rel="stylesheet" href="{% static 'website/css/stream.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -70,6 +71,19 @@
         Scorers:
         {% for line in scorers %}{{ line.player.display_name }}{% if line.goals > 1 %} ×{{ line.goals }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
       </p>
+    {% endif %}
+
+    {# ---------- Stream: our YouTube channel, or a link typed into this fixture ---------- #}
+    {# stream_state is worked out from the time: "upcoming", "live" or "replay" #}
+    {% if match.stream_state %}
+      <div class="stream">
+        {% include "website/partials/stream_button.html" with match=match %}
+        {% if match.stream_state == "upcoming" %}
+          <p class="stream-note">The stream goes live just before kick-off.</p>
+        {% elif match.stream_state == "replay" %}
+          <p class="stream-note">Missed it? Watch the full stream back.</p>
+        {% endif %}
+      </div>
     {% endif %}
   </div>
 </section>

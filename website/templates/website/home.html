@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="{% static 'website/css/home.css' %}">
   {# Series styles: the band under the countdown and the Bo5 tags in recent form #}
   <link rel="stylesheet" href="{% static 'website/css/series.css' %}">
+  {# Stream button on the next-match card #}
+  <link rel="stylesheet" href="{% static 'website/css/stream.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -151,6 +153,13 @@
               {# "x"|ljust:5 is "x" padded to 5 characters, and looping over it runs 5 times #}
               {% for slot in "x"|ljust:next_match.best_of %}<span class="next-series__dot"></span>{% endfor %}
             </span>
+          </div>
+        {% endif %}
+
+        {# Stream button: only when the fixture has a stream link #}
+        {% if next_match.stream_state %}
+          <div class="stream">
+            {% include "website/partials/stream_button.html" with match=next_match %}
           </div>
         {% endif %}
       {% else %}
